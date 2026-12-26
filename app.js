@@ -169,7 +169,7 @@ function recipeLines(recipe,servings){
     const amountLabel=Number(amount.toFixed(2)).toLocaleString('fr-FR',{maximumFractionDigits:2});
     const present=items.some(item=>normalize(item.name).includes(normalize(ingredient)));
     const unitWord=String(amount===1?singular:plural).replace(/oeuf/g,'œuf');
-    const nu=normalize(singular),ni=normalize(ingredient);
+    const nu=normalize(String(singular).replace(/œ/g,'oe')),ni=normalize(ingredient);
     const isMeasure=/^(g|ml|cl|l|kg)\b/.test(nu)||/^(tranche|gousse|boite|pot|cuillere|rouleau|pave|filet|feuille|cuisse|pincee|galette)/.test(nu);
     const pretty=x=>({'creme':'crème','pates':'pâtes','pate brisee':'pâte brisée','epinard':'épinards','mais':'maïs','chevre':'chèvre'}[x]||x);
     const label=(!isMeasure&&(nu===ni||nu.includes(ni)||recipe.amounts))?`${amountLabel} ${unitWord}`:`${amountLabel} ${unitWord} de ${pretty(ingredient)}`;
