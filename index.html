@@ -402,6 +402,25 @@ details.sh-live[open] summary::after{transform:rotate(45deg)}
 .appliance-card strong{grid-column:1/3!important;grid-row:2!important;font-size:1rem!important}
 .appliance-card small{grid-column:1/3!important;grid-row:3!important}
 </style>
+<style id="favStyle">
+.rsub{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0 0 14px}
+.rsub-btn{display:flex;align-items:center;justify-content:center;gap:7px;min-height:46px;padding:8px 14px;border-radius:999px;font-weight:700;font-size:.92rem}
+.rsub-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.rsub-btn[aria-selected="true"]{background:var(--accent)!important;color:var(--on-accent)!important;border-color:var(--accent)!important}
+.rsub-btn[aria-selected="true"] svg{fill:currentColor}
+#favCount{min-width:20px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.22);font-size:.75rem;line-height:1.3}
+.recipe-head-btns{display:flex;gap:8px;align-items:center}
+.fav-btn{display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;border-radius:50%}
+.fav-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.fav-btn[aria-pressed="true"]{color:#ff6b86;border-color:#ff6b86}
+.fav-btn[aria-pressed="true"] svg{fill:currentColor}
+.suggestion-actions{display:flex;gap:8px;align-items:center}
+.suggestion-actions button:first-child{flex:1}
+.all-recipes li.rrow{display:flex!important;gap:8px;align-items:stretch}
+.all-recipes li.rrow>button:first-child{flex:1;min-width:0}
+.all-recipes .fav-btn{width:46px!important;min-width:46px;height:46px;min-height:46px;flex:none;align-self:center;padding:0;border-radius:50%;display:inline-grid;place-items:center}
+.all-recipes li.rrow>button:first-child{width:auto!important;flex:1 1 auto}
+</style>
 </head>
 <body class="on-home">
 <main>
@@ -444,6 +463,11 @@ details.sh-live[open] summary::after{transform:rotate(45deg)}
 <p class="stats" id="stats"></p>
 </section>
 <section id="recipesTab" hidden>
+<div class="rsub" role="tablist" aria-label="Recettes">
+  <button type="button" id="rtabFridge" class="rsub-btn" role="tab" aria-selected="true">Proposé avec ton frigo</button>
+  <button type="button" id="rtabFav" class="rsub-btn" role="tab" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500s-7.500-4.600-9.200-9.300C1.700 8 3.600 5 6.800 5c2 0 3.500 1.100 5.200 3 1.700-1.900 3.200-3 5.200-3 3.200 0 5.100 3 4 6.200-1.700 4.700-9.200 9.300-9.200 9.300z"/></svg><span>Favoris</span><b id="favCount" hidden></b></button>
+</div>
+<div id="recipesMain">
 <section class="panel suggestions" aria-live="polite">
   <h3>Proposé avec ton frigo</h3>
   <p class="profile-copy">Classé pour utiliser d’abord ce qui périme vite.</p>
@@ -467,6 +491,12 @@ details.sh-live[open] summary::after{transform:rotate(45deg)}
   <input id="recipeSearch" type="search" placeholder="Ex. poulet, quiche, soupe" autocomplete="off" maxlength="60">
   <p id="allRecipesCount" class="criteria-status" role="status" aria-live="polite"></p>
   <ul id="allRecipes" class="all-recipes"></ul>
+</section>
+</div>
+<section id="recipesFav" class="panel" hidden>
+  <h3 class="all-title">Tes recettes favorites</h3>
+  <p id="favEmpty" class="criteria-status">Aucune recette en favori pour l’instant. Ouvre une recette et touche le cœur pour la retrouver ici.</p>
+  <ul id="favList" class="all-recipes"></ul>
 </section>
 </section>
 <section id="profileTab" class="panel" hidden>
@@ -596,7 +626,7 @@ details.sh-live[open] summary::after{transform:rotate(45deg)}
 </section>
 <dialog id="recipeDialog" class="recipe-dialog" aria-labelledby="recipeTitle">
   <div class="recipe-content">
-    <div class="recipe-head"><h2 id="recipeTitle"></h2><button id="closeRecipe" type="button">Fermer</button></div>
+    <div class="recipe-head"><h2 id="recipeTitle"></h2><div class="recipe-head-btns"><button id="favBtn" class="fav-btn" type="button" aria-pressed="false" aria-label="Ajouter aux favoris"></button><button id="closeRecipe" type="button">Fermer</button></div></div>
     <label for="recipeServings">Nombre de personnes</label>
     <input id="recipeServings" type="number" min="1" max="20" step="1" value="2">
     <h3>Ingrédients</h3>

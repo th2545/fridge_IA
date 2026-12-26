@@ -162,6 +162,35 @@ function recipeSteps(recipe){
   if(name.includes('ratatouille')||name.includes('caponata')||name.includes('aubergine'))return ['Coupe les légumes en dés et fais revenir l’oignon et l’ail dans une grande poêle avec un filet d’huile.','Ajoute les légumes progressivement et fais-les dorer quelques minutes.','Ajoute la tomate, couvre et laisse mijoter 20 à 25 minutes; goûte et ajuste l’assaisonnement.'];
   return ['Lave et coupe les ingrédients en morceaux de taille similaire; prépare l’assaisonnement.','Fais chauffer un filet d’huile dans une grande poêle et cuis d’abord les ingrédients les plus fermes, puis ajoute les plus tendres.','Remue régulièrement pendant 10 à 15 minutes, jusqu’à cuisson complète; ajuste le sel et le poivre avant de servir.'];
 }
+const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500s-7.500-4.600-9.200-9.300C1.700 8 3.600 5 6.800 5c2 0 3.500 1.100 5.200 3 1.700-1.900 3.200-3 5.200-3 3.200 0 5.100 3 4 6.200-1.700 4.700-9.200 9.300-9.200 9.300z"/></svg>';
+let favs=new Set();
+try{const f=JSON.parse(lsG('frigo_favs')||'[]');if(Array.isArray(f))f.filter(x=>typeof x==='string'&&x.length<=120).slice(0,400).forEach(x=>favs.add(x))}catch(e){}
+const isFav=r=>!!r&&favs.has(r.name);
+function saveFavs(){lsS('frigo_favs',JSON.stringify([...favs]))}
+function favBtnHtml(index){const r=recipeCatalog[index];const on=isFav(r);return `<button type="button" class="fav-btn" data-fav="${index}" aria-pressed="${on}" aria-label="${on?'Retirer des favoris':'Ajouter aux favoris'}">${HEART}</button>`}
+function renderFavs(){
+  const rows=recipeCatalog.map((recipe,index)=>({recipe,index})).filter(({recipe})=>favs.has(recipe.name)).sort((x,y)=>x.recipe.name.localeCompare(y.recipe.name,'fr'));
+  const el=$('#favList');if(!el)return;
+  $('#favEmpty').hidden=rows.length>0;
+  el.innerHTML=rows.map(({recipe,index})=>{const meta=recipeMetadata(recipe);return `<li class="rrow"><button type="button" data-recipe="${index}"><span class="rn">${esc(recipe.name)}</span><span class="rm">${meta.minutes} min · ${meta.difficulty}</span></button>${favBtnHtml(index)}</li>`}).join('');
+  const n=rows.length;$('#favCount').textContent=String(n);$('#favCount').hidden=!n;
+}
+function refreshFavUi(){
+  renderFavs();renderAllRecipes();renderSuggestions();
+  const b=$('#favBtn');if(b){const on=isFav(activeRecipe);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Retirer des favoris':'Ajouter aux favoris');b.innerHTML=HEART}
+}
+function refreshFavBtn(){const b=$('#favBtn');if(!b)return;const on=isFav(activeRecipe);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Retirer des favoris':'Ajouter aux favoris');b.innerHTML=HEART}
+function toggleFav(index){
+  const r=recipeCatalog[index];if(!r)return;
+  if(favs.has(r.name))favs.delete(r.name);else favs.add(r.name);
+  saveFavs();refreshFavUi();
+}
+function showRecipeSub(which){
+  const fav=which==='fav';
+  $('#recipesMain').hidden=fav;$('#recipesFav').hidden=!fav;
+  $('#rtabFridge').setAttribute('aria-selected',String(!fav));$('#rtabFav').setAttribute('aria-selected',String(fav));
+  if(fav)renderFavs();
+}
 function recipeLines(recipe,servings){
   return recipe.ingredients.map(ingredient=>{
     const [baseAmount,singular,plural]=(recipe.amounts&&recipe.amounts[normalize(ingredient)])||recipeAmounts[normalize(ingredient)]||[100,'g','g'];
@@ -199,6 +228,7 @@ function openRecipe(index){
   activeRecipe=recipe;
   $('#recipeServings').value=2;
   renderRecipeDetails(recipe);
+  refreshFavBtn();
   $('#recipeDialog').showModal();
 }
 function localDateKey(date=new Date()){
@@ -331,7 +361,7 @@ function renderSuggestions(){
   $('#criteriaStatus').textContent=`${matches.length} idée${matches.length===1?'':'s'}, classées pour utiliser d’abord ce qui périme vite${nbUrgent?` (${nbUrgent} anti-gaspi)`:''}.`;
   suggestionsEl.innerHTML=matches.map(({recipe,index,matches,missing,urgent,minutes,difficulty})=>{
     const manque=missing.slice(0,3);
-    return `<div class="suggestion-card"><h4>${esc(recipe.name)}</h4><p class="suggestion-meta">${minutes} min · ${difficulty}</p>${urgent?`<span class="match urgent">⏳ Utilise ${urgent} produit${urgent>1?'s':''} qui périme${urgent>1?'nt':''} bientôt</span>`:''}<p>Dans le frigo : ${matches.map(m=>esc(m)).join(', ')}</p>${manque.length?`<p class="suggestion-missing">Pour varier : ${manque.map(m=>esc(m)).join(', ')}</p>`:''}<span class="match">${matches.length} ingrédient${matches.length>1?'s':''} dans le frigo</span><div class="suggestion-actions"><button type="button" data-recipe="${index}">Voir la recette</button></div></div>`;
+    return `<div class="suggestion-card"><h4>${esc(recipe.name)}</h4><p class="suggestion-meta">${minutes} min · ${difficulty}</p>${urgent?`<span class="match urgent">⏳ Utilise ${urgent} produit${urgent>1?'s':''} qui périme${urgent>1?'nt':''} bientôt</span>`:''}<p>Dans le frigo : ${matches.map(m=>esc(m)).join(', ')}</p>${manque.length?`<p class="suggestion-missing">Pour varier : ${manque.map(m=>esc(m)).join(', ')}</p>`:''}<span class="match">${matches.length} ingrédient${matches.length>1?'s':''} dans le frigo</span><div class="suggestion-actions"><button type="button" data-recipe="${index}">Voir la recette</button>${favBtnHtml(index)}</div></div>`;
   }).join('');
 }
 function parseIsoDate(raw){
@@ -782,7 +812,7 @@ document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click
   const selected=button.dataset.tab;
   $('#fridgeTab').hidden=selected!=='fridge';
   $('#recipesTab').hidden=selected!=='recipes';
-  if(selected==='recipes'){renderSuggestions();renderAllRecipes()}
+  if(selected==='recipes'){renderSuggestions();renderAllRecipes();renderFavs()}
   $('#profileTab').hidden=selected!=='profile';
   $('#shoppingTab').hidden=selected!=='shopping';
   document.querySelectorAll('.tab').forEach(tab=>tab.setAttribute('aria-selected',String(tab===button)));
@@ -813,10 +843,15 @@ function renderAllRecipes(){
   list.innerHTML=rows.map(({recipe,index})=>{
     const meta=recipeMetadata(recipe);
     const have=recipe.ingredients.filter(ing=>stock.some(n=>n.includes(normalize(ing)))).length;
-    return `<li><button type="button" data-recipe="${index}"><span class="rn">${esc(recipe.name)}</span><span class="rm">${meta.minutes} min · ${meta.difficulty}${have?` · <b>${have}/${recipe.ingredients.length} au frigo</b>`:''}</span></button></li>`;
+    return `<li class="rrow"><button type="button" data-recipe="${index}"><span class="rn">${esc(recipe.name)}</span><span class="rm">${meta.minutes} min · ${meta.difficulty}${have?` · <b>${have}/${recipe.ingredients.length} au frigo</b>`:''}</span></button>${favBtnHtml(index)}</li>`;
   }).join('');
 }
 $('#recipeSearch').addEventListener('input',renderAllRecipes);
+$('#rtabFridge').onclick=()=>showRecipeSub('main');
+$('#rtabFav').onclick=()=>showRecipeSub('fav');
+$('#favList').addEventListener('click',e=>{const b=e.target.closest('button[data-recipe]');if(b)openRecipe(Number(b.dataset.recipe))});
+$('#favBtn').onclick=()=>{if(activeRecipe)toggleFav(recipeCatalog.indexOf(activeRecipe))};
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-fav]');if(b)toggleFav(Number(b.dataset.fav))});
 $('#allRecipes').addEventListener('click',e=>{const b=e.target.closest('button[data-recipe]');if(b)openRecipe(Number(b.dataset.recipe))});
 // ----- « Je veux faire cette recette » -> liste de courses -----
 function missingLines(){
