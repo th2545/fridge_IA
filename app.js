@@ -56,7 +56,24 @@ let items=[],hist={eaten:0,thrown:0},names={},done={},mealHistory=[],profile={ap
 let recipeCriteria={maxMinutes:null,difficulty:'any'},criteriaApplied=true;
 function key(){return sess?'frigo_s_'+sess:'frigo'}
 function loadCore(){try{const d=JSON.parse(lsG(key())||'{}');items=d.items||[];hist=d.hist||hist;names=d.names||{};done=d.done||{};mealHistory=Array.isArray(d.mealHistory)?d.mealHistory.filter(entry=>entry&&typeof entry.name==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(entry.date)):[];profile={appliances:Array.isArray(d.profile&&d.profile.appliances)?d.profile.appliances.filter(value=>['hob','oven','microwave','blender','airFryer','riceCooker','multiCooker','other'].includes(value)):[],otherAppliance:String(d.profile&&d.profile.otherAppliance||'').slice(0,60)};shoppingList=Array.isArray(d.shoppingList)?d.shoppingList.filter(entry=>entry&&typeof entry.name==='string').map(entry=>({id:String(entry.id||Date.now()),name:entry.name.slice(0,80),price:entry.price===''?'':String(Number(entry.price)||''),checked:entry.checked===true})):[]}catch(e){}}
-function save(){lsS(key(),JSON.stringify({items,hist,names,done,mealHistory,profile,shoppingList}));lsS('frigo_profile',JSON.stringify(profile))}
+const BK_KEY='frigo_backups';
+function hashStr(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h)}
+function readBackups(){try{const l=JSON.parse(lsG(BK_KEY)||'[]');return Array.isArray(l)?l:[]}catch(e){return []}}
+function takeBackup(reason,force){
+  try{
+    const its=items.map(i=>({id:Number(i.id),code:String(i.code||''),name:String(i.name),date:String(i.date||''),qty:Number(i.qty)||1}));
+    const sh=shoppingList.map(e=>({id:String(e.id),name:String(e.name),price:e.price,checked:e.checked===true}));
+    if(!its.length&&!sh.length)return;
+    const sig=hashStr(JSON.stringify([its,sh]));
+    const list=readBackups();
+    if(list.length&&list[0].sig===sig)return;
+    if(!force&&list.length&&Date.now()-list[0].t<10*60*1000)return;   // pas plus d'une copie auto toutes les 10 min
+    list.unshift({t:Date.now(),sig,reason,fid:sess||'',items:its,shopping:sh});
+    let keep=list.slice(0,25);
+    for(;;){try{localStorage.setItem(BK_KEY,JSON.stringify(keep));break}catch(e){if(keep.length<=3)break;keep=keep.slice(0,Math.ceil(keep.length/2))}}
+  }catch(e){}
+}
+function save(){lsS(key(),JSON.stringify({items,hist,names,done,mealHistory,profile,shoppingList}));lsS('frigo_profile',JSON.stringify(profile));takeBackup('auto')}
 function applyStoredProfile(){
   try{
     const p=JSON.parse(lsG('frigo_profile')||'null');if(!p)return;
@@ -602,10 +619,12 @@ function closeDateCamera(){
 function days(iso){const [y,m,d]=iso.split('-').map(Number);const t=new Date();const a=new Date(y,m-1,d),b=new Date(t.getFullYear(),t.getMonth(),t.getDate());return Math.round((a-b)/864e5)}
 function fmt(iso){return new Date(iso+'T00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})}
 function shoppingData(){const data={};shoppingList.forEach(item=>data[item.id]=item);return data}
+let shopDirty=lsG('frigo_shop_dirty')==='1';
+function setShopDirty(v){shopDirty=v;lsS('frigo_shop_dirty',v?'1':'')}
 async function persistShopping(){
   save();
   if(!sess)return true;
-  try{await cloud.syncShopping();return true}catch(error){return false}
+  try{await cloud.syncShopping();setShopDirty(false);return true}catch(error){setShopDirty(true);return false}
 }
 function codeForName(name){
   const n=normalize(name);
@@ -812,6 +831,7 @@ document.querySelectorAll('.tab').forEach(button=>button.addEventListener('click
   const selected=button.dataset.tab;
   $('#fridgeTab').hidden=selected!=='fridge';
   $('#recipesTab').hidden=selected!=='recipes';
+  if(selected==='fridge'&&typeof ntPromptRefresh==='function')ntPromptRefresh();
   if(selected==='recipes'){renderSuggestions();renderAllRecipes();renderFavs()}
   $('#profileTab').hidden=selected!=='profile';
   $('#shoppingTab').hidden=selected!=='shopping';
@@ -1000,6 +1020,7 @@ let rt=null,pullTimer=0;
 async function pull(){
   if(!sess||!sb||!me)return;
   const fid=sess;
+  if(shopDirty){await persistShopping()}   // d'abord envoyer ce qui n'a pas pu partir
   try{
     const since=new Date(Date.now()-14*864e5);
     const day=since.getFullYear()+'-'+String(since.getMonth()+1).padStart(2,'0')+'-'+String(since.getDate()).padStart(2,'0');
@@ -1015,6 +1036,7 @@ async function pull(){
     const bad=[it,nm,sh,mb].find(r=>r.error);
     if(bad)throw bad.error;
     if(fid!==sess)return;   // on a changé de frigo entre-temps
+    takeBackup('avant-synchro',true);
     if(!(mb.data||[]).some(m=>m.user_id===me.id)){   // exclu ou frigo supprimé
       sess='';lsS('frigo_sess','');unsubscribe();load();render();renderShoppingList();renderProfile();
       await loadFridges();const pf=personalFridge();if(pf){await setFridge(pf.id);frigoSay('Tu n’as plus accès à ce frigo : retour à ton frigo perso.');return}
@@ -1026,7 +1048,7 @@ async function pull(){
     const s0=(stt&&!stt.error&&stt.data&&stt.data[0])||{};hist={eaten:Number(s0.eaten)||0,thrown:Number(s0.thrown)||0};
     names={};(nm.data||[]).forEach(r=>{names[r.code]=r.name});
     mealHistory=(ml.data||[]).map(r=>({name:r.name,date:r.day}));
-    shoppingList=(sh.data||[]).filter(r=>/^[A-Za-z0-9_.-]{1,60}$/.test(String(r.id))).map(r=>({id:String(r.id),name:String(r.name).slice(0,80),price:r.price==null?'':String(Number(r.price)),checked:r.checked===true,code:r.code||'',priceSrc:r.price_src||'',priceNote:r.price_note||''}));
+    if(!shopDirty)shoppingList=(sh.data||[]).filter(r=>/^[A-Za-z0-9_.-]{1,60}$/.test(String(r.id))).map(r=>({id:String(r.id),name:String(r.name).slice(0,80),price:r.price==null?'':String(Number(r.price)),checked:r.checked===true,code:r.code||'',priceSrc:r.price_src||'',priceNote:r.price_note||''}));
     save();render();
     fillPrices();
     const typing=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#shoppingItems');
@@ -1050,6 +1072,47 @@ function subscribe(){
     else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')online=false;
   });
 }
+function showDigest(){
+  const dlg=$('#digestDialog');if(!dlg||dlg.open)return;
+  const rows=items.filter(i=>i.date).map(i=>({i,d:days(i.date)})).filter(x=>x.d<=3).sort((x,y)=>x.d-y.d).slice(0,8);
+  const col=d=>d<0?'#ff5b6e':d<=1?'#ff9a3c':d<=3?'#ffd24a':'#4ed08a';
+  const big=d=>d<0?'−'+(-d):d===0?'0':String(d);
+  const small=d=>d<0?(-d>1?'jours':'jour'):d===0?'jour J':(d>1?'jours':'jour');
+  const txt=d=>d<0?`${-d} j de retard`:d===0?'À consommer aujourd’hui':d===1?'À consommer demain':`Dans ${d} jours`;
+  $('#digestList').innerHTML=rows.length?rows.map(({i,d})=>`<li class="dg-card" style="--c:${col(d)}"><div class="dg-badge"><span><b>${big(d)}</b><small>${small(d)}</small></span></div><div><span class="dg-name">${esc(i.name)}${(i.qty||1)>1?' ×'+Number(i.qty):''}</span><span class="dg-sub">${txt(d)}</span></div></li>`).join(''):'<li class="dg-empty">Rien ne périme dans les 3 prochains jours. Tout va bien !</li>';
+  dlg.showModal();
+}
+$('#digestClose').onclick=()=>$('#digestDialog').close();
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='resume'){render();showDigest()}});
+try{if(/[?&]resume=1\b/.test(location.search)){history.replaceState(null,'',location.pathname);setTimeout(()=>{const go=()=>{render();showDigest()};if(sess&&sb)pull().then(go,go);else go()},1200)}}catch(e){}
+function renderBackups(){
+  const list=readBackups();const ul=$('#bkList');if(!ul)return;
+  $('#bkEmpty').hidden=list.length>0;
+  const lab={auto:'Automatique','avant-synchro':'Avant une synchronisation',fermeture:'À la fermeture',manuelle:'Manuelle'};
+  ul.innerHTML=list.map((b,i)=>`<li><span><span class="bk-t">${esc(new Date(b.t).toLocaleString('fr-FR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</span><span class="bk-s">${b.items.length} produit${b.items.length>1?'s':''} · ${b.shopping.length} en courses · ${esc(lab[b.reason]||'Automatique')}</span></span><button type="button" data-bk="${i}">Remettre</button></li>`).join('');
+}
+async function restoreBackup(i){
+  const b=readBackups()[i];if(!b)return;
+  takeBackup('avant-restauration',true);
+  const key=x=>normalize(x.name)+'|'+(x.date||'');
+  const have=new Set(items.map(key));let base=Date.now();let add=[],addShop=0;
+  for(const it of b.items){
+    if(have.has(key(it)))continue;
+    const n={id:base++,code:it.code||'',name:it.name,date:it.date||'',qty:Math.min(99,Math.max(1,Number(it.qty)||1))};
+    add.push(n);
+  }
+  if(sess&&add.length){try{await cloud.addItems(add)}catch(e){msg('Pas de connexion : sauvegarde non remise. Réessaie.');return}}
+  items.push(...add);
+  for(const e of b.shopping||[]){
+    if(shoppingList.some(s=>normalize(s.name)===normalize(e.name)))continue;
+    shoppingList.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),name:String(e.name).slice(0,80),price:e.price==null?'':String(e.price),checked:e.checked===true,code:'',priceSrc:'',priceNote:''});addShop++;
+  }
+  save();render();renderShoppingList();await persistShopping();
+  $('#shMsg').textContent=`Sauvegarde remise : ${add.length} produit${add.length>1?'s':''} et ${addShop} article${addShop>1?'s':''} de courses retrouvé${add.length+addShop>1?'s':''}.`;
+}
+$('#bkNow').onclick=()=>{takeBackup('manuelle',true);renderBackups();$('#shMsg').textContent='Sauvegarde faite.'};
+$('#bkList').addEventListener('click',e=>{const b=e.target.closest('button[data-bk]');if(b&&confirm('Remettre les produits de cette sauvegarde qui manquent aujourd’hui ? Rien ne sera supprimé.'))restoreBackup(Number(b.dataset.bk))});
+$('#bkBox').addEventListener('toggle',()=>{if($('#bkBox').open)renderBackups()});
 function exportJson(){return JSON.stringify({app:'frigo',v:1,items,done,names,shoppingList})}
 async function exporter(){
   const file=new File([exportJson()],'frigo.json',{type:'application/json'});
@@ -1096,6 +1159,10 @@ function fusion(d){
 
 
 setInterval(()=>{if(sess&&!document.hidden)pull()},30000);
+function flushNow(){try{save();takeBackup('fermeture',true)}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushNow()});
+window.addEventListener('pagehide',flushNow);
+window.addEventListener('online',()=>{if(shopDirty)persistShopping()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 $('#chain').checked=lsG('frigo_chain')!=='0';
 $('#chain').onchange=e=>lsS('frigo_chain',e.target.checked?'':'0');
@@ -1323,7 +1390,7 @@ async function onSession(session){
   }
   load();render();renderShoppingList();renderProfile();
   if(sess){await pull();subscribe()}
-  selSig='';frigoUi();
+  selSig='';frigoUi();ntPromptRefresh();
 }
 
 q('acToggle').onclick=()=>{acMode=acMode==='in'?'up':'in';acRenderMode();frigoSay('')};
@@ -1500,6 +1567,31 @@ async function ntRefresh(){
   if(sub){st.textContent='Activées sur cet appareil.';btn.textContent='Désactiver sur cet appareil';test.hidden=false}
   else{st.textContent='Désactivées sur cet appareil.';btn.textContent='Activer les notifications';test.hidden=true}
 }
+// Invitation à activer les notifications (le navigateur exige un geste de l'utilisateur : un bouton ici)
+async function ntPromptRefresh(){
+  const box=q('ntPrompt');if(!box)return;
+  box.hidden=true;
+  try{
+    if(!me||!sb)return;
+    const skip=Number(lsG('frigo_nt_skip')||0);
+    if(skip&&Date.now()-skip<7*864e5)return;      // « Plus tard » : on repropose dans 7 jours
+    if(!ntSupported()){
+      if(isIOS&&!isStandalone){
+        q('ntPromptTitle').textContent='Pour recevoir les notifications';
+        q('ntPromptText').textContent='Sur iPhone : touche Partager, puis « Sur l’écran d’accueil », et ouvre l’appli depuis son icône.';
+        q('ntPromptYes').hidden=true;box.hidden=false;
+      }
+      return;
+    }
+    if(Notification.permission!=='default')return;  // déjà accepté ou bloqué
+    if(await ntGetSub())return;
+    q('ntPromptTitle').textContent='Un résumé chaque matin';
+    q('ntPromptText').textContent='Reçois les produits à consommer en premier, sans ouvrir l’appli.';
+    q('ntPromptYes').hidden=false;box.hidden=false;
+  }catch(e){}
+}
+q('ntPromptYes').onclick=async()=>{q('ntPrompt').hidden=true;q('ntToggle').click()};
+q('ntPromptNo').onclick=()=>{lsS('frigo_nt_skip',String(Date.now()));q('ntPrompt').hidden=true};
 q('acNotif').addEventListener('toggle',()=>{if(q('acNotif').open)ntRefresh()});
 q('ntToggle').onclick=async()=>{
   if(!sb||!me||!ntSupported())return;
@@ -1528,7 +1620,7 @@ q('ntToggle').onclick=async()=>{
     if(e2)throw e2;
     frigoSay('Notifications activées. Touche « Envoyer une notification de test » pour vérifier.');
   }catch(e){frigoSay('Activation impossible : '+((e&&e.message)||'erreur')+'.')}
-  ntRefresh();
+  ntRefresh();ntPromptRefresh();
 };
 q('ntTest').onclick=async()=>{
   if(!sb||!me)return;
@@ -1557,6 +1649,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sess&&sb&
 window.addEventListener('online',()=>{if(sess&&me){pull();subscribe()}});
 
 // Démarrage
+takeBackup('ouverture',true);
 acRenderMode();frigoUi();
 if(sb){
   sb.auth.onAuthStateChange((ev,session)=>{

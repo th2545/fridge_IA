@@ -421,6 +421,41 @@ details.sh-live[open] summary::after{transform:rotate(45deg)}
 .all-recipes .fav-btn{width:46px!important;min-width:46px;height:46px;min-height:46px;flex:none;align-self:center;padding:0;border-radius:50%;display:inline-grid;place-items:center}
 .all-recipes li.rrow>button:first-child{width:auto!important;flex:1 1 auto}
 </style>
+<style id="bkStyle">
+.bk-list{display:grid;gap:8px;margin:0 0 10px;padding:0;list-style:none}
+.bk-list li{display:flex!important;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:transparent;box-shadow:none}
+.bk-list .bk-t{font-weight:600}.bk-list .bk-s{display:block;font-size:.82rem;color:var(--muted);font-weight:400}
+.bk-list button{padding:8px 12px;flex:none}
+</style>
+<style id="digestStyle">
+dialog.digest-dialog{width:min(94vw,440px);max-height:90vh;padding:0;border:0;border-radius:28px;background:transparent;color:var(--ink);overflow:visible}
+dialog.digest-dialog::backdrop{background:rgba(2,6,14,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.dg-wrap{padding:22px 16px 18px;border-radius:28px;background:linear-gradient(160deg,#0f2036,#08121f);border:1px solid rgba(110,170,255,.25);box-shadow:0 30px 60px -20px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.08);max-height:90vh;overflow:auto}
+.dg-kicker{margin:0 0 4px;font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);font-weight:700}
+.dg-wrap h2{margin:0 0 16px;font-size:1.5rem}
+.dg-list{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:12px;perspective:900px}
+.dg-card{--c:#4ed08a;display:grid!important;grid-template-columns:72px 1fr;gap:14px;align-items:center;padding:12px 14px 12px 12px;border-radius:20px;background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.1)!important;box-shadow:0 14px 22px -12px rgba(0,0,0,.75),0 2px 0 rgba(255,255,255,.07) inset,0 -3px 0 rgba(0,0,0,.35) inset!important;transform:rotateX(6deg) translateZ(0);transform-origin:center bottom;animation:dgIn .5s cubic-bezier(.2,.9,.3,1.1) both}
+.dg-card:nth-child(2){animation-delay:.06s}.dg-card:nth-child(3){animation-delay:.12s}.dg-card:nth-child(4){animation-delay:.18s}.dg-card:nth-child(5){animation-delay:.24s}
+@keyframes dgIn{from{opacity:0;transform:translateY(24px) rotateX(24deg)}to{opacity:1;transform:rotateX(6deg)}}
+.dg-badge{display:grid;place-items:center;width:72px;height:72px;border-radius:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 92%,#fff 8%),color-mix(in srgb,var(--c) 62%,#000 38%));box-shadow:0 8px 0 color-mix(in srgb,var(--c) 40%,#000 60%),0 16px 22px -8px color-mix(in srgb,var(--c) 70%,transparent),inset 0 2px 0 rgba(255,255,255,.45);color:#fff;text-align:center;line-height:1;margin-bottom:8px}
+.dg-badge b{display:block;font-size:1.7rem;font-weight:800;text-shadow:0 2px 0 rgba(0,0,0,.3)}
+.dg-badge small{display:block;margin-top:3px;font-size:.62rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.95}
+.dg-name{font-weight:700;font-size:1.05rem;word-break:break-word}
+.dg-sub{display:block;margin-top:3px;font-size:.85rem;color:var(--muted)}
+.dg-empty{text-align:center;padding:18px;color:var(--muted)}
+#digestClose{width:100%}
+@media (prefers-reduced-motion:reduce){.dg-card{animation:none}}
+</style>
+<style id="ntPromptStyle">
+.nt-prompt{display:grid;grid-template-columns:48px 1fr;gap:12px 14px;align-items:center;margin:0 0 16px;padding:16px;border-radius:20px;background:linear-gradient(145deg,rgba(255,255,255,.09),rgba(255,255,255,.02));border:1px solid var(--line);box-shadow:0 14px 24px -14px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08)}
+.nt-prompt[hidden]{display:none}
+.nt-ico{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:linear-gradient(160deg,var(--accent),#2f6fe0);box-shadow:0 5px 0 rgba(0,0,0,.35),0 10px 16px -6px rgba(60,140,255,.5),inset 0 2px 0 rgba(255,255,255,.4);color:#fff}
+.nt-ico svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt-txt strong{display:block;font-size:1.02rem}
+.nt-txt span{display:block;margin-top:2px;font-size:.88rem;color:var(--muted)}
+.nt-btns{grid-column:1/3;display:flex;gap:10px}
+.nt-btns button{flex:1}
+</style>
 </head>
 <body class="on-home">
 <main>
@@ -435,6 +470,11 @@ details.sh-live[open] summary::after{transform:rotate(45deg)}
 </nav>
 
 <section id="fridgeTab">
+<div id="ntPrompt" class="nt-prompt" role="region" aria-label="Notifications" hidden>
+  <div class="nt-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2H4.500z"/><path d="M10 21a2 2 0 0 0 4 0"/></svg></div>
+  <div class="nt-txt"><strong id="ntPromptTitle">Un résumé chaque matin</strong><span id="ntPromptText">Reçois les produits à consommer en premier, sans ouvrir l’appli.</span></div>
+  <div class="nt-btns"><button type="button" class="main" id="ntPromptYes">Activer</button><button type="button" id="ntPromptNo">Plus tard</button></div>
+</div>
 <section class="panel" aria-label="Ajouter un produit">
   <button id="scanGrocery" hidden class="main" type="button" style="margin-top:0">Scanner une liste de courses</button>
   <input id="groceryPhoto" type="file" accept="image/*" capture="environment" hidden>
@@ -603,6 +643,15 @@ details.sh-live[open] summary::after{transform:rotate(45deg)}
         <input id="shFile" type="file" accept=".json,application/json" hidden>
       </div>
     </details>
+    <details class="sh-more" id="bkBox">
+      <summary>Sauvegardes de cet appareil</summary>
+      <div style="padding:10px 0 0">
+        <p class="sh-copy" style="margin:0 0 10px">L’appli garde automatiquement des copies de ton frigo et de ta liste de courses. Si quelque chose a disparu, remets une copie en place.</p>
+        <ul id="bkList" class="bk-list"></ul>
+        <p id="bkEmpty" class="criteria-status">Aucune sauvegarde pour l’instant.</p>
+        <button type="button" id="bkNow">Faire une sauvegarde maintenant</button>
+      </div>
+    </details>
     <p id="shMsg" role="status" aria-live="polite"></p>
   </div>
 
@@ -624,6 +673,14 @@ details.sh-live[open] summary::after{transform:rotate(45deg)}
     <output id="shoppingTotal" class="shopping-total" aria-live="polite">0,00 €</output>
   </footer>
 </section>
+<dialog id="digestDialog" class="digest-dialog" aria-labelledby="digestTitle">
+  <div class="dg-wrap">
+    <p class="dg-kicker">Résumé du jour</p>
+    <h2 id="digestTitle">À consommer en premier</h2>
+    <ul id="digestList" class="dg-list"></ul>
+    <button id="digestClose" class="main" type="button">Voir mon frigo</button>
+  </div>
+</dialog>
 <dialog id="recipeDialog" class="recipe-dialog" aria-labelledby="recipeTitle">
   <div class="recipe-content">
     <div class="recipe-head"><h2 id="recipeTitle"></h2><div class="recipe-head-btns"><button id="favBtn" class="fav-btn" type="button" aria-pressed="false" aria-label="Ajouter aux favoris"></button><button id="closeRecipe" type="button">Fermer</button></div></div>
