@@ -1573,8 +1573,7 @@ async function ntPromptRefresh(){
   box.hidden=true;
   try{
     if(!me||!sb)return;
-    const skip=Number(lsG('frigo_nt_skip')||0);
-    if(skip&&Date.now()-skip<7*864e5)return;      // « Plus tard » : on repropose dans 7 jours
+    if(lsG('frigo_nt_skip'))return;      // déjà répondu (Activer ou Plus tard) : on ne le remontre plus
     if(!ntSupported()){
       if(isIOS&&!isStandalone){
         q('ntPromptTitle').textContent='Pour recevoir les notifications';
@@ -1590,8 +1589,8 @@ async function ntPromptRefresh(){
     q('ntPromptYes').hidden=false;box.hidden=false;
   }catch(e){}
 }
-q('ntPromptYes').onclick=async()=>{q('ntPrompt').hidden=true;q('ntToggle').click()};
-q('ntPromptNo').onclick=()=>{lsS('frigo_nt_skip',String(Date.now()));q('ntPrompt').hidden=true};
+q('ntPromptYes').onclick=async()=>{lsS('frigo_nt_skip','1');q('ntPrompt').hidden=true;q('ntToggle').click()};
+q('ntPromptNo').onclick=()=>{lsS('frigo_nt_skip','1');q('ntPrompt').hidden=true;msg('Tu pourras activer les notifications plus tard dans Profil.')};
 q('acNotif').addEventListener('toggle',()=>{if(q('acNotif').open)ntRefresh()});
 q('ntToggle').onclick=async()=>{
   if(!sb||!me||!ntSupported())return;
