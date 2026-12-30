@@ -1257,6 +1257,7 @@ function frErr(e){
   if(/network|fetch|Failed/i.test(m))return 'Pas de connexion internet. Réessaie.';
   return 'Erreur : '+m;
 }
+const OTP_ON=false; // passer à true une fois l'envoi d'emails (SMTP) configuré dans Supabase
 let acMode='in',lastUid=null,selSig='',inviteText='',lastFridge=null,notifyDays=2,vapidKey=lsG('frigo_vapid');
 let storageOk=true;try{localStorage.setItem('__t','1');localStorage.removeItem('__t')}catch(e){storageOk=false}
 if(location.protocol==='file:')storageOk=false;
@@ -1265,7 +1266,7 @@ function acRenderMode(){
   q('acSubmit').textContent=acMode==='in'?'Se connecter':'Créer mon compte';
   q('acToggle').textContent=acMode==='in'?'Pas encore de compte ? En créer un':'Déjà un compte ? Se connecter';
   q('acPass').autocomplete=acMode==='in'?'current-password':'new-password';
-  q('acForgot').hidden=acMode!=='in';
+  q('acForgot').hidden=acMode!=='in';q('acOtp').hidden=!OTP_ON||acMode!=='in';
 }
 const curFridge=()=>fridges.find(f=>f.id===sess)||null;
 const personalFridge=()=>fridges.find(f=>f.kind==='personal')||null;
@@ -1393,6 +1394,7 @@ async function onSession(session){
   selSig='';frigoUi();ntPromptRefresh();
 }
 
+q('acForm').addEventListener('submit',e=>e.preventDefault());
 q('acToggle').onclick=()=>{acMode=acMode==='in'?'up':'in';acRenderMode();frigoSay('')};
 q('acSubmit').onclick=async()=>{
   if(!sb){frigoSay('Comptes indisponibles : vérifie ta connexion internet.');return}
@@ -1412,6 +1414,29 @@ q('acSubmit').onclick=async()=>{
   }
   q('acPass').value='';frigoSay('Connecté.');
 };
+
+// Connexion par code reçu par email (sans mot de passe)
+let otpEmail='',otpWait=0;
+q('acOtp').onclick=async()=>{
+  if(!sb){frigoSay('Comptes indisponibles : vérifie ta connexion internet.');return}
+  const email=q('acEmail').value.trim();
+  if(!/^\S+@\S+\.\S+$/.test(email)){frigoSay('Entre ton email ci-dessus, puis reclique sur « Recevoir un code par email ».');return}
+  if(Date.now()<otpWait){frigoSay('Patiente quelques secondes avant de redemander un code.');return}
+  otpWait=Date.now()+30000;frigoSay('Envoi du code…');
+  const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false}});
+  if(error){otpWait=0;frigoSay(/signups not allowed|not found/i.test(String(error.message))?'Aucun compte avec cet email : crée d’abord ton compte.':frErr(error));return}
+  otpEmail=email;q('acOtpBox').hidden=false;q('acCode').value='';q('acCode').focus();
+  frigoSay('Code envoyé à '+email+'. Regarde tes mails (et les indésirables), puis recopie le code ici.');
+};
+q('acCodeOk').onclick=async()=>{
+  const token=q('acCode').value.replace(/\D/g,'');
+  if(!otpEmail||token.length<6){frigoSay('Recopie le code reçu par email.');return}
+  frigoSay('Vérification…');
+  const {error}=await sb.auth.verifyOtp({email:otpEmail,token,type:'email'});
+  if(error){frigoSay('Code incorrect ou expiré. Redemande-en un nouveau.');return}
+  q('acCode').value='';q('acOtpBox').hidden=true;frigoSay('Connecté.');
+};
+q('acCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();q('acCodeOk').click()}});
 q('acForgot').onclick=async()=>{
   const email=q('acEmail').value.trim();
   if(!/^\S+@\S+\.\S+$/.test(email)){frigoSay('Entre ton email ci-dessus, puis reclique sur « Mot de passe oublié ».');return}

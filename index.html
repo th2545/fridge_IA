@@ -121,7 +121,8 @@ dialog.recipe-dialog::backdrop{background:rgba(5,14,20,.58)}
 .shopping-summary strong{display:block;font-size:1.05rem}.shopping-summary p{margin:3px 0 0;color:var(--muted);font-size:.82rem}
 .shopping-total{flex:0 0 auto;color:var(--accent);font-size:1.45rem;font-weight:800;font-variant-numeric:tabular-nums}
 @media(max-width:380px){.shopping-entry{grid-template-columns:24px minmax(0,1fr) 88px auto;gap:6px;padding:10px 12px}.shopping-entry button{font-size:.75rem;padding:6px}.shopping-price input{font-size:.84rem}}
-.fam-row{display:flex;gap:10px;align-items:center;justify-content:space-between}.code{font-size:1.8rem;font-weight:800;letter-spacing:.12em;line-height:1.1}.fam-row .act{margin:0}#camwrap{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#000000}#camwrap video{display:block;width:100%;height:300px;max-height:none;margin:0;border-radius:0;object-fit:cover}#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.chain{display:flex;gap:8px;align-items:center;margin:10px 0 0;color:var(--ink);font-size:.9rem}#chain{width:auto;flex:0 0 auto}.chips{flex-wrap:wrap}.chips button{min-width:56px;padding:12px 4px;font-size:1rem}</style>
+.fam-row{display:flex;gap:10px;align-items:center;justify-content:space-between}.code{font-size:1.8rem;font-weight:800;letter-spacing:.12em;line-height:1.1}.fam-row .act{margin:0}#camwrap{position:relative;margin-top:10px;border-radius:12px;overflow:hidden;background:#000000}#camwrap video{display:block;width:100%;height:300px;max-height:none;margin:0;border-radius:0;object-fit:cover}#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.chain{display:flex;gap:8px;align-items:center;margin:10px 0 0;color:var(--ink);font-size:.9rem}#chain{width:auto;flex:0 0 auto}.chips{flex-wrap:wrap}.chips button{min-width:56px;padding:12px 4px;font-size:1rem}.ac-link[hidden]{display:none!important}
+</style>
 
 <style id="homeStyle">
 /* ===== Barre d'onglets façon appli mobile (en bas) ===== */
@@ -563,16 +564,22 @@ dialog.digest-dialog::backdrop{background:rgba(2,6,14,.78);-webkit-backdrop-filt
       <p class="ac-invite" id="acInviteBanner" hidden></p>
       <p class="sh-copy">Crée un compte gratuit pour retrouver ton frigo sur tous tes appareils et le partager avec ta famille ou ton colocataire.</p>
       <p id="acNoLib" class="sh-copy" hidden>Les comptes ne sont pas disponibles pour l’instant (connexion internet ?). Ton frigo local continue de fonctionner.</p>
-      <div id="acForm">
+      <form id="acForm" action="#" novalidate>
         <div id="acNameWrap"><label for="acName">Ton prénom</label>
         <input id="acName" maxlength="40" autocomplete="given-name" placeholder="Ex. Théo"></div>
         <label for="acEmail">Email</label>
-        <input id="acEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="toi@exemple.fr">
+        <input id="acEmail" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="toi@exemple.fr">
         <label for="acPass">Mot de passe (8 caractères minimum)</label>
-        <input id="acPass" type="password" autocomplete="current-password" minlength="8">
-        <button type="button" class="main" id="acSubmit">Se connecter</button>
+        <input id="acPass" name="password" type="password" autocomplete="current-password" minlength="8">
+        <button type="submit" class="main" id="acSubmit">Se connecter</button>
         <button type="button" class="ac-link" id="acToggle">Pas encore de compte ? En créer un</button>
         <button type="button" class="ac-link" id="acForgot">Mot de passe oublié</button>
+        <button type="button" class="ac-link" id="acOtp" hidden>Recevoir un code par email (sans mot de passe)</button>
+      </form>
+      <div id="acOtpBox" hidden>
+        <label for="acCode">Code reçu par email</label>
+        <input id="acCode" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="10" placeholder="Le code à chiffres du mail">
+        <button type="button" class="main" id="acCodeOk">Valider le code</button>
       </div>
     </div>
 
