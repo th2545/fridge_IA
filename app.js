@@ -7,6 +7,7 @@ const UUID_RE=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let sess=lsG('frigo_sess'),online=true,famOpen=false;
 if(!UUID_RE.test(sess)){sess='';lsS('frigo_sess','')}   // anciens codes (Firebase) : plus valides
 let sb=null;
+const RECOVERY=/type=recovery/.test(location.hash+location.search);
 try{if(window.supabase)sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})}catch(e){sb=null}
 let me=null,meName='',fridges=[],members={},invites=[];
 const nk=k=>String(k).replace(/[^A-Za-z0-9_-]/g,'').slice(0,40);
@@ -1673,12 +1674,30 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sess&&sb&
 window.addEventListener('online',()=>{if(sess&&me){pull();subscribe()}});
 
 // Démarrage
+let pwShown=false;
+function openPwDialog(session){
+  if(pwShown)return;pwShown=true;
+  const d=q('pwDialog');q('pwUser').value=(session&&session.user&&session.user.email)||'';q('pwNew').value='';q('pwMsg').textContent='';
+  try{d.showModal()}catch(_){d.setAttribute('open','')}
+  try{history.replaceState(null,'',location.pathname)}catch(_){}
+}
+q('pwForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const p=q('pwNew').value;
+  if(p.length<8){q('pwMsg').textContent='8 caractères minimum.';return}
+  q('pwMsg').textContent='Enregistrement…';
+  const {error}=await sb.auth.updateUser({password:p});
+  if(error){q('pwMsg').textContent=frErr(error);return}
+  q('pwMsg').textContent='Mot de passe mis à jour.';
+  setTimeout(()=>{try{q('pwDialog').close()}catch(_){q('pwDialog').removeAttribute('open')}frigoSay('Mot de passe mis à jour.')},900);
+});
+
 takeBackup('ouverture',true);
 acRenderMode();frigoUi();
 if(sb){
   sb.auth.onAuthStateChange((ev,session)=>{
     if(ev==='TOKEN_REFRESHED')return;
-    if(ev==='PASSWORD_RECOVERY'){setTimeout(async()=>{const p=prompt('Choisis ton nouveau mot de passe (8 caractères minimum)');if(p&&p.length>=8){const {error}=await sb.auth.updateUser({password:p});frigoSay(error?frErr(error):'Mot de passe mis à jour.')}},300)}
+    if(ev==='PASSWORD_RECOVERY'||(RECOVERY&&session)){setTimeout(()=>openPwDialog(session),300)}
     setTimeout(()=>onSession(session),0);
   });
 }

@@ -681,6 +681,17 @@ dialog.digest-dialog::backdrop{background:rgba(2,6,14,.78);-webkit-backdrop-filt
     <output id="shoppingTotal" class="shopping-total" aria-live="polite">0,00 €</output>
   </footer>
 </section>
+<dialog id="pwDialog" class="recipe-dialog" aria-labelledby="pwTitle" style="padding:20px">
+  <form id="pwForm" action="#" novalidate>
+    <h2 id="pwTitle" style="margin:0 0 6px">Nouveau mot de passe</h2>
+    <p class="sh-copy" style="margin:0 0 10px">Choisis un mot de passe (8 caractères minimum). Ton iPhone proposera de l’enregistrer.</p>
+    <input id="pwUser" name="email" type="email" autocomplete="username" readonly style="margin-bottom:8px;width:100%;box-sizing:border-box">
+    <label for="pwNew">Nouveau mot de passe</label>
+    <input id="pwNew" name="password" type="password" autocomplete="new-password" minlength="8" style="width:100%;box-sizing:border-box">
+    <p id="pwMsg" class="sh-copy" style="min-height:1.2em;margin:8px 0 0" role="status"></p>
+    <button type="submit" class="main" id="pwOk" style="margin-top:8px">Enregistrer</button>
+  </form>
+</dialog>
 <dialog id="digestDialog" class="digest-dialog" aria-labelledby="digestTitle">
   <div class="dg-wrap">
     <p class="dg-kicker">Résumé du jour</p>
